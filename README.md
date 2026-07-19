@@ -6,7 +6,7 @@
 
 | 脚本 | 版本 | 安装 | 发布方式 |
 | --- | --- | --- | --- |
-| 精简链接的跟踪代码 | 1.3 | [Greasy Fork](https://greasyfork.org/zh-CN/scripts/536553) | Greasy Fork WebHook |
+| 精简链接的跟踪代码 | 1.4.0 | [Greasy Fork](https://greasyfork.org/zh-CN/scripts/536553) | Greasy Fork WebHook |
 | 我家在... 改 | 0.2.1 | [Greasy Fork](https://greasyfork.org/zh-CN/scripts/485998) | Greasy Fork WebHook |
 | 闲鱼暗色模式 | 1.0.0 | [GitHub Raw](https://raw.githubusercontent.com/jkfujr/userscripts/main/scripts/goofish-dark-mode/goofish-dark-mode.user.js) | 仅 GitHub |
 
