@@ -1,12 +1,15 @@
 // ==UserScript==
 // @name         闲鱼暗色模式
 // @namespace    https://www.goofish.com/
-// @version      1.0.0
+// @version      1.0.1
 // @description  为闲鱼桌面站注入护眼暗色主题。
-// @author       jk
+// @author       jkfujr
 // @match        https://www.goofish.com/*
 // @run-at       document-start
 // @grant        none
+// @license      GNU GPLv3
+// @homepageURL  https://github.com/jkfujr/userscripts
+// @supportURL   https://github.com/jkfujr/userscripts/issues
 // @noframes
 // ==/UserScript==
 
@@ -875,6 +878,11 @@ html.${rootClass} ::selection {
 }
 `;
 
+    const matchesRoute = (route) => {
+        const path = window.location.pathname;
+        return path === route || path.startsWith(`${route}/`);
+    };
+
     const enableRootClass = () => {
         const root = document.documentElement;
 
@@ -883,7 +891,8 @@ html.${rootClass} ::selection {
         }
 
         root.classList.add(rootClass);
-        root.classList.toggle('page-im', window.location.pathname === '/im');
+        root.classList.toggle('page-im', matchesRoute('/im'));
+        root.classList.toggle('page-personal', matchesRoute('/personal'));
         return true;
     };
 
@@ -914,11 +923,32 @@ html.${rootClass} ::selection {
 
     const retryEnableDarkMode = () => {
         if (!enableDarkMode()) {
-            window.setTimeout(enableDarkMode, 50);
+            window.setTimeout(retryEnableDarkMode, 50);
         }
     };
 
+    const watchRouteChanges = () => {
+        const originalPushState = history.pushState;
+        const originalReplaceState = history.replaceState;
+
+        history.pushState = function() {
+            const result = originalPushState.apply(this, arguments);
+            enableRootClass();
+            return result;
+        };
+
+        history.replaceState = function() {
+            const result = originalReplaceState.apply(this, arguments);
+            enableRootClass();
+            return result;
+        };
+
+        window.addEventListener('popstate', enableRootClass);
+        window.addEventListener('hashchange', enableRootClass);
+    };
+
     retryEnableDarkMode();
+    watchRouteChanges();
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', retryEnableDarkMode, { once: true });
