@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         精简链接的跟踪代码
-// @version      1.4.1
+// @version      1.4.2
 // @description  清理淘宝、天猫、闲鱼、百度、B站和 Bing 链接中的跟踪参数。
 // @author       jkfujr
 // @include      *.taobao.com/*
@@ -33,7 +33,7 @@
      * @param {Array<string>} paramsToKeep 要保留的参数名
      * @return {string} 清理后的 URL
      */
-    function keepOnlyParams(url, paramsToKeep) {
+    function keepOnlyQueryParams(url, paramsToKeep) {
         var urlObj = new URL(url);
         var allowedParams = new Set(paramsToKeep);
 
@@ -52,7 +52,7 @@
      * @param {Array<string>} paramsToRemove 要删除的参数名
      * @return {string} 清理后的 URL
      */
-    function removeParams(url, paramsToRemove) {
+    function removeQueryParams(url, paramsToRemove) {
         var urlObj = new URL(url);
         var changed = false;
 
@@ -66,21 +66,45 @@
         return changed ? urlObj.href : url;
     }
 
+    /**
+     * 仅清理指定路径的搜索页，并按顺序选择要保留的搜索参数。
+     * @param {string} url 原始 URL
+     * @param {string} searchPath 搜索页路径
+     * @param {Array<string>} queryParamsToKeep 搜索参数优先级
+     * @return {string} 清理后的 URL
+     */
+    function cleanSearchPage(url, searchPath, queryParamsToKeep) {
+        var urlObj = new URL(url);
+
+        if (urlObj.pathname !== searchPath) {
+            return url;
+        }
+
+        for (var i = 0; i < queryParamsToKeep.length; i++) {
+            var paramName = queryParamsToKeep[i];
+            if (urlObj.searchParams.has(paramName)) {
+                return keepOnlyQueryParams(url, [paramName]);
+            }
+        }
+
+        return url;
+    }
+
     var siteHandlers = {
         'item.taobao.com': function(url) {
-            return keepOnlyParams(url, ['id', 'skuId']);
+            return keepOnlyQueryParams(url, ['id', 'skuId']);
         },
 
         'detail.tmall.com': function(url) {
-            return keepOnlyParams(url, ['id', 'skuId']);
+            return keepOnlyQueryParams(url, ['id', 'skuId']);
         },
 
         'detail.tmall.hk': function(url) {
-            return keepOnlyParams(url, ['id', 'skuId']);
+            return keepOnlyQueryParams(url, ['id', 'skuId']);
         },
 
         'buyertrade.taobao.com': function(url) {
-            return keepOnlyParams(url, ['route_to']);
+            return keepOnlyQueryParams(url, ['route_to']);
         },
 
         'tmall.com': function(url) {
@@ -99,39 +123,23 @@
             var urlObj = new URL(url);
 
             if (urlObj.pathname === '/item') {
-                return keepOnlyParams(url, ['id']);
+                return keepOnlyQueryParams(url, ['id']);
             }
 
-            return removeParams(url, ['spm']);
+            return removeQueryParams(url, ['spm']);
         },
 
         'bilibili.com': function(url) {
             var trackingParams = ['spm_id_from', 'from_source', 'search_source', 'vt'];
-            return removeParams(url, trackingParams);
+            return removeQueryParams(url, trackingParams);
         },
 
         'www.baidu.com': function(url) {
-            var urlObj = new URL(url);
-
-            if (urlObj.searchParams.has('wd')) {
-                return keepOnlyParams(url, ['wd']);
-            }
-            if (urlObj.searchParams.has('q')) {
-                return keepOnlyParams(url, ['q']);
-            }
-
-            return url;
+            return cleanSearchPage(url, '/s', ['wd', 'q']);
         },
 
         'www.bing.com': function(url) {
-            var urlObj = new URL(url);
-
-            if (urlObj.searchParams.has('q')) {
-                return keepOnlyParams(url, ['q']);
-            }
-
-            urlObj.search = '';
-            return urlObj.href;
+            return cleanSearchPage(url, '/search', ['q']);
         }
     };
 
