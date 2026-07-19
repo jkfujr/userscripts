@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         精简链接的跟踪代码
-// @version      1.4.0
+// @version      1.4.1
 // @description  清理淘宝、天猫、闲鱼、百度、B站和 Bing 链接中的跟踪参数。
 // @author       jkfujr
 // @include      *.taobao.com/*
@@ -46,6 +46,26 @@
         return urlObj.href;
     }
 
+    /**
+     * 删除指定查询参数，并保留其他参数和原有哈希。
+     * @param {string} url 原始 URL
+     * @param {Array<string>} paramsToRemove 要删除的参数名
+     * @return {string} 清理后的 URL
+     */
+    function removeParams(url, paramsToRemove) {
+        var urlObj = new URL(url);
+        var changed = false;
+
+        paramsToRemove.forEach(function(paramName) {
+            if (urlObj.searchParams.has(paramName)) {
+                urlObj.searchParams.delete(paramName);
+                changed = true;
+            }
+        });
+
+        return changed ? urlObj.href : url;
+    }
+
     var siteHandlers = {
         'item.taobao.com': function(url) {
             return keepOnlyParams(url, ['id', 'skuId']);
@@ -82,22 +102,12 @@
                 return keepOnlyParams(url, ['id']);
             }
 
-            return url;
+            return removeParams(url, ['spm']);
         },
 
         'bilibili.com': function(url) {
-            var urlObj = new URL(url);
             var trackingParams = ['spm_id_from', 'from_source', 'search_source', 'vt'];
-            var changed = false;
-
-            trackingParams.forEach(function(paramName) {
-                if (urlObj.searchParams.has(paramName)) {
-                    urlObj.searchParams.delete(paramName);
-                    changed = true;
-                }
-            });
-
-            return changed ? urlObj.href : url;
+            return removeParams(url, trackingParams);
         },
 
         'www.baidu.com': function(url) {
