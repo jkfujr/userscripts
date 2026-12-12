@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         精简链接的跟踪代码
-// @version      1.4.2
+// @version      1.5.0
 // @description  清理淘宝、天猫、闲鱼、百度、B站和 Bing 链接中的跟踪参数。
 // @author       jkfujr
 // @include      *.taobao.com/*
@@ -23,202 +23,165 @@
 (function() {
     'use strict';
 
-    function isDomain(hostname, domain) {
-        return hostname === domain || hostname.endsWith('.' + domain);
+    // 站点规则只定义允许删除的字段。对业务参数不做解码、排序或重写。
+    const shopping = new Set(['spm']);
+    const video = new Set(['spm_id_from', 'from_source', 'search_source', 'vt', 'vd_source']);
+    const baidu = new Set(['rsv_pq', 'rsv_t', 'rsv_spt', 'rsv_iqid', 'rsv_enter', 'rsv_sug3', 'rsv_sug4']);
+    const bing = new Set(['FORM', 'form', 'cvid', 'pq', 'qs', 'sc']);
+    // 匹配完整的站点边界，搜索参数只在搜索路径生效。
+    const stores = /^https?:\/\/(?:[\w-]+\.)*(?:taobao\.com|tmall\.com|tmall\.hk|goofish\.com)(?::\d+)?\//;
+    const bilibiliSite = /^https?:\/\/(?:[\w-]+\.)*bilibili\.com(?::\d+)?\//;
+    const baiduSearch = /^https?:\/\/www\.baidu\.com(?::\d+)?\/s\?/;
+    const bingSearch = /^https?:\/\/(?:[\w-]+\.)*bing\.com(?::\d+)?\/search\?/;
+    const chatPage = /^https?:\/\/market\.m\.taobao\.com(?::\d+)?\/app\/im\/chat\/index\.html\?/;
+
+    // 单个尾部跟踪字段只需验证对应站点。
+    const siteByParam = new Map();
+    const siteHandlers = [[stores, shopping], [bilibiliSite, video], [baiduSearch, baidu], [bingSearch, bing]];
+    for (const [site, params] of siteHandlers) {
+        for (const key of params) siteByParam.set(key, site);
     }
 
-    /**
-     * 只保留指定查询参数，并保留原有哈希。
-     * @param {string} url 原始 URL
-     * @param {Array<string>} paramsToKeep 要保留的参数名
-     * @return {string} 清理后的 URL
-     */
-    function keepOnlyQueryParams(url, paramsToKeep) {
-        var urlObj = new URL(url);
-        var allowedParams = new Set(paramsToKeep);
+    const candidate = new RegExp('[?&](' + [...siteByParam.keys(), 'gid', 'type'].join('|') + ')(?=[=&#]|$)');
 
-        Array.from(urlObj.searchParams.keys()).forEach(function(paramName) {
-            if (!allowedParams.has(paramName)) {
-                urlObj.searchParams.delete(paramName);
-            }
-        });
-
-        return urlObj.href;
-    }
-
-    /**
-     * 删除指定查询参数，并保留其他参数和原有哈希。
-     * @param {string} url 原始 URL
-     * @param {Array<string>} paramsToRemove 要删除的参数名
-     * @return {string} 清理后的 URL
-     */
-    function removeQueryParams(url, paramsToRemove) {
-        var urlObj = new URL(url);
-        var changed = false;
-
-        paramsToRemove.forEach(function(paramName) {
-            if (urlObj.searchParams.has(paramName)) {
-                urlObj.searchParams.delete(paramName);
-                changed = true;
-            }
-        });
-
-        return changed ? urlObj.href : url;
-    }
-
-    /**
-     * 仅清理指定路径的搜索页，并按顺序选择要保留的搜索参数。
-     * @param {string} url 原始 URL
-     * @param {string} searchPath 搜索页路径
-     * @param {Array<string>} queryParamsToKeep 搜索参数优先级
-     * @return {string} 清理后的 URL
-     */
-    function cleanSearchPage(url, searchPath, queryParamsToKeep) {
-        var urlObj = new URL(url);
-
-        if (urlObj.pathname !== searchPath) {
-            return url;
+    function siteHandler(url) {
+        for (const [site, params] of siteHandlers) {
+            if (site.test(url)) return params;
         }
-
-        for (var i = 0; i < queryParamsToKeep.length; i++) {
-            var paramName = queryParamsToKeep[i];
-            if (urlObj.searchParams.has(paramName)) {
-                return keepOnlyQueryParams(url, [paramName]);
-            }
-        }
-
-        return url;
     }
 
-    var siteHandlers = {
-        'item.taobao.com': function(url) {
-            return keepOnlyQueryParams(url, ['id', 'skuId']);
-        },
-
-        'detail.tmall.com': function(url) {
-            return keepOnlyQueryParams(url, ['id', 'skuId']);
-        },
-
-        'detail.tmall.hk': function(url) {
-            return keepOnlyQueryParams(url, ['id', 'skuId']);
-        },
-
-        'buyertrade.taobao.com': function(url) {
-            return keepOnlyQueryParams(url, ['route_to']);
-        },
-
-        'tmall.com': function(url) {
-            var urlObj = new URL(url);
-            var isHomePage = urlObj.pathname === '/' || urlObj.pathname === '';
-
-            if (isHomePage && isDomain(urlObj.hostname, 'tmall.com')) {
-                urlObj.search = '';
-                return urlObj.href;
-            }
-
-            return url;
-        },
-
-        'www.goofish.com': function(url) {
-            var urlObj = new URL(url);
-
-            if (urlObj.pathname === '/item') {
-                return keepOnlyQueryParams(url, ['id']);
-            }
-
-            return removeQueryParams(url, ['spm']);
-        },
-
-        'bilibili.com': function(url) {
-            var trackingParams = ['spm_id_from', 'from_source', 'search_source', 'vt'];
-            return removeQueryParams(url, trackingParams);
-        },
-
-        'www.baidu.com': function(url) {
-            return cleanSearchPage(url, '/s', ['wd', 'q']);
-        },
-
-        'www.bing.com': function(url) {
-            return cleanSearchPage(url, '/search', ['q']);
-        }
-    };
-
-    /**
-     * 清理 URL 中不必要的参数。
-     * @param {string} url 需要清理的 URL
-     * @return {string} 清理后的 URL
-     */
-    function cleanUrl(url) {
+    function decodeField(field) {
+        if (!field.includes('%')) return field;
         try {
-            var urlObj = new URL(url);
-            var hostname = urlObj.hostname;
-
-            for (var siteDomain in siteHandlers) {
-                if (isDomain(hostname, siteDomain)) {
-                    return siteHandlers[siteDomain](url);
-                }
-            }
-
-            if (isDomain(hostname, 'taobao.com')) {
-                urlObj.search = '';
-                return urlObj.href;
-            }
-
-            return url;
-        } catch (error) {
-            console.error('清理 URL 时出错：', error);
-            return url;
+            return decodeURIComponent(field);
+        } catch {
+            return field;
         }
     }
+
+    function removeTracking(url, query, end, rules, chat) {
+        let result = '';
+        let keepFrom = query + 1;
+        for (let start = query + 1; start < end;) {
+            let next = url.indexOf('&', start);
+            if (next < 0 || next > end) next = end;
+            const offset = url.slice(start, next).indexOf('=');
+            const equals = offset < 0 ? next : start + offset;
+            const name = decodeField(url.slice(start, equals));
+            if (rules.has(name) || (chat && (
+                (name === 'gid' && equals >= next - 1) ||
+                (name === 'type' && decodeField(url.slice(equals + 1, next)) === 'web')
+            ))) {
+                // 删除当前字段和一个分隔符，保留其余字段的原始字节及哈希。
+                result += url.slice(keepFrom, start);
+                keepFrom = next + 1;
+            }
+            start = next + 1;
+        }
+        if (keepFrom === query + 1) return url;
+        if (keepFrom > end) result = result.slice(0, -1);
+        else result += url.slice(keepFrom, end);
+        return url.slice(0, query) + (result ? '?' + result : '') + url.slice(end);
+    }
+
+    // 常见绝对链接直接匹配。相对地址、大小写和特殊写法交给浏览器解析站点。
+    function cleanUrl(url, link) {
+        const query = url.indexOf('?');
+        if (query < 0) return url;
+        const match = candidate.exec(url);
+        const encoded = url.includes('%', query);
+        if (!match && !encoded) return url;
+        const hash = url.indexOf('#');
+        if (hash !== -1 && hash < query) return url;
+        // 最后一个字段是唯一待删项时，直接截取前缀。
+        if (match && !encoded && hash < 0 && match.index >= query &&
+            (match.index === query || url[match.index] === '&') &&
+            url.indexOf('&', match.index + 1) < 0 && siteByParam.get(match[1])?.test(url)) {
+            return url.slice(0, match.index);
+        }
+        let resolved = url;
+        let rules = siteHandler(url);
+        if (!rules && link) {
+            resolved = link.href;
+            rules = siteHandler(resolved);
+        }
+        if (!rules) return url;
+        // 仅缓存需要逐字段检查的链接，简单链接直接跳过比写入缓存更快。
+        if (link && resolved === url && lastWrite.get(link) === url) return url;
+        const cleaned = removeTracking(url, query, hash < 0 ? url.length : hash, rules, chatPage.test(resolved));
+        if (link && resolved === url) {
+            // 长列表滚动时限制弱表自身占用，清空缓存不影响清理结果。
+            if (++cacheWrites >= 8192) {
+                lastWrite = new WeakMap();
+                cacheWrites = 0;
+            }
+            lastWrite.set(link, cleaned);
+        }
+        return cleaned;
+    }
+
+    let lastWrite = new WeakMap();
+    let cacheWrites = 0;
 
     function cleanLink(link) {
-        if (!link || !link.href) {
-            return;
-        }
-
-        var originalHref = link.href;
-        var cleanedHref = cleanUrl(originalHref);
-
-        if (cleanedHref !== originalHref) {
-            link.href = cleanedHref;
+        if (link.tagName !== 'A') return;
+        const url = link.getAttribute('href');
+        if (!url) return;
+        const cleaned = cleanUrl(url, link);
+        if (cleaned !== url) {
+            // 单独的查询串删空后仍需覆盖基地址中的查询参数。
+            link.setAttribute('href', url[0] === '?' && (!cleaned || cleaned[0] === '#') ? '?' + cleaned : cleaned);
         }
     }
 
     function handleLinkClicks() {
-        document.addEventListener('click', function(event) {
-            var target = event.target;
-
+        function onLink(event) {
+            let target = event.target;
             while (target && target !== document) {
-                if (target.nodeType === 1 && target.tagName === 'A') {
+                if (target.tagName === 'A') {
                     cleanLink(target);
                     return;
                 }
                 target = target.parentNode;
             }
-        }, true);
+        }
+        document.addEventListener('click', onLink, true);
+        document.addEventListener('auxclick', onLink, true);
+        document.addEventListener('contextmenu', onLink, true);
     }
 
-    function cleanAddedNode(node) {
-        if (node.nodeType !== 1) {
-            return;
-        }
+    function cleanSubtree(node) {
+        if (node.nodeType !== 1) return;
+        if (node.tagName === 'A') cleanLink(node);
+        if (node.firstElementChild) node.querySelectorAll('a[href]').forEach(cleanLink);
+    }
 
-        if (node.tagName === 'A') {
-            cleanLink(node);
+    function alreadyScanned(node, roots) {
+        while (node) {
+            if (roots.has(node)) return true;
+            node = node.parentNode;
         }
-
-        node.querySelectorAll('a[href]').forEach(cleanLink);
+        return false;
     }
 
     function observeDOMChanges() {
-        var observer = new MutationObserver(function(mutations) {
-            mutations.forEach(function(mutation) {
-                if (mutation.type === 'childList') {
-                    mutation.addedNodes.forEach(cleanAddedNode);
-                } else if (mutation.type === 'attributes') {
+        const observer = new MutationObserver(function(mutations) {
+            const roots = mutations.length > 1 ? new Set() : null;
+            for (let i = 0; i < mutations.length; i++) {
+                const mutation = mutations[i];
+                if (mutation.type === 'attributes') {
                     cleanLink(mutation.target);
+                } else {
+                    // 父节点已包含这批新增后代时，整棵子树只扫描一次。
+                    if (roots && roots.size && alreadyScanned(mutation.target, roots)) continue;
+                    const nodes = mutation.addedNodes;
+                    for (let j = 0, n = nodes.length; j < n; j++) {
+                        const node = nodes[j];
+                        if (roots && node.firstElementChild) roots.add(node);
+                        cleanSubtree(node);
+                    }
                 }
-            });
+            }
         });
 
         observer.observe(document.body, {
@@ -230,8 +193,8 @@
     }
 
     function cleanCurrentPageUrl(replaceState) {
-        var currentUrl = window.location.href;
-        var cleanedUrl = cleanUrl(currentUrl);
+        const currentUrl = window.location.href;
+        const cleanedUrl = cleanUrl(currentUrl);
 
         if (currentUrl !== cleanedUrl) {
             replaceState.call(history, history.state, document.title, cleanedUrl);
@@ -239,17 +202,17 @@
     }
 
     function watchUrlChanges() {
-        var originalPushState = history.pushState;
-        var originalReplaceState = history.replaceState;
+        const originalPushState = history.pushState;
+        const originalReplaceState = history.replaceState;
 
         history.pushState = function() {
-            var result = originalPushState.apply(this, arguments);
+            const result = originalPushState.apply(this, arguments);
             cleanCurrentPageUrl(originalReplaceState);
             return result;
         };
 
         history.replaceState = function() {
-            var result = originalReplaceState.apply(this, arguments);
+            const result = originalReplaceState.apply(this, arguments);
             cleanCurrentPageUrl(originalReplaceState);
             return result;
         };
@@ -263,6 +226,7 @@
         cleanCurrentPageUrl(history.replaceState);
         watchUrlChanges();
         handleLinkClicks();
+        cleanSubtree(document.body);
         observeDOMChanges();
     }
 
