@@ -6,11 +6,11 @@
 
 | 脚本 | 版本 | 安装 | 发布方式 |
 | --- | --- | --- | --- |
-| 精简链接的跟踪代码 | 1.5.0 | [Greasy Fork](https://greasyfork.org/zh-CN/scripts/536553) | Greasy Fork WebHook |
+| 精简链接的跟踪代码 | 1.5.1 | [Greasy Fork](https://greasyfork.org/zh-CN/scripts/536553) | Greasy Fork WebHook |
 | 我家在... 改 | 0.3.0 | [Greasy Fork](https://greasyfork.org/zh-CN/scripts/485998) | Greasy Fork WebHook |
 | 闲鱼暗色模式 | 1.0.1 | [GitHub Raw](https://raw.githubusercontent.com/jkfujr/userscripts/main/scripts/goofish-dark-mode/goofish-dark-mode.user.js) | 仅 GitHub |
 
-## 精简链接的跟踪代码 1.5.0
+## 精简链接的跟踪代码 1.5.1
 
 脚本清理地址栏和页面中的 HTTP(S) 链接，保留其他参数的顺序、重复值、编码和哈希。首次加载、动态添加链接、修改链接、点击、右键菜单和浏览器前进后退都会触发检查。
 
@@ -20,7 +20,8 @@
 | 淘宝客服 `market.m.taobao.com/app/im/chat/index.html` | 额外删除空的 `gid` 和 `type=web`，保留 `uid` 和非空 `gid`，修复 [#1](https://github.com/jkfujr/userscripts/issues/1) |
 | B站 | `spm_id_from`、`from_source`、`search_source`、`vt`、`vd_source` |
 | 百度 `www.baidu.com/s` | `rsv_pq`、`rsv_t`、`rsv_spt`、`rsv_iqid`、`rsv_enter`、`rsv_sug3`、`rsv_sug4` |
-| Bing 各子域名的 `/search` | `FORM`、`form`、`cvid`、`pq`、`qs`、`sc` |
+| Bing 首页 `/` | `toWww`、`redig`、`FORM`、`form` |
+| Bing 搜索和翻页 `/search` | `FPIG`、`FORM`、`form`、`cvid`、`pq`、`qs`、`sc`，保留搜索词 `q`、分页位置 `first` 和筛选条件 |
 
 在仓库根目录运行回归测试和性能对比。性能脚本从 Git 读取 1.4.2（`7efe0b5`），用每批 6,000 个模拟链接对比首次监听回调，预热 5 轮后统计 21 轮的中位数和 P95。浏览器中的 DOM 写入和后续回调需单独测量。
 

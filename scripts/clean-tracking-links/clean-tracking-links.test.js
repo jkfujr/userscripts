@@ -57,6 +57,43 @@ test('Issue #1 and history state', () => {
     assert.equal(window.location.href, expected);
 });
 
+const bingHome = 'https://www.bing.com/';
+const bingQuery = bingHome + 'search?q=%e9%98%bf%e9%87%8c%e4%ba%91';
+const bingExamples = [
+    [bingHome + '?toWww=1&redig=example', bingHome],
+    [bingHome + '?FORM=Z9FD1', bingHome],
+    [bingHome + 'search?q=%E9%98%BF%E9%87%8C%E4%BA%91'],
+    [bingQuery + '&FPIG=example&first=10', bingQuery + '&first=10'],
+    [bingQuery + '&FPIG=example&first=20', bingQuery + '&first=20'],
+    [bingQuery + '&FPIG=example&first=11&FORM=PERE', bingQuery + '&first=11'],
+    [bingQuery + '&FPIG=example&first=21&FORM=PERE1', bingQuery + '&first=21']
+];
+
+for (const [input, result = input] of bingExamples) {
+    test('Bing address bar and links ' + input, () => {
+        const link = anchor(input);
+        const { window, history, events } = fixture(input, [link]);
+        assert.equal(window.location.href, result);
+        assert.equal(link.href, result);
+        for (const name of ['pushState', 'replaceState']) {
+            history[name]({ name }, '', input);
+            assert.equal(window.location.href, result);
+            assert.deepEqual(history.state, { name });
+        }
+        window.location.href = input;
+        events.popstate();
+        assert.equal(window.location.href, result);
+        link.href = input;
+        events.mutate([{ type: 'attributes', target: link }]);
+        assert.equal(link.href, result);
+        for (const name of ['click', 'auxclick', 'contextmenu']) {
+            link.href = input;
+            events[name]({ target: link });
+            assert.equal(link.href, result);
+        }
+    });
+}
+
 const cases = [
     [chat, 'uid=1&gid=&gid=2&gid&type=web&type=app&spm=x&x=1', 'uid=1&gid=2&type=app&x=1'],
     [chat, 'gid=0&type=%77eb&uid=a&uid=b#/chat?spm=x', 'gid=0&uid=a&uid=b#/chat?spm=x'],
@@ -70,8 +107,15 @@ const cases = [
     ['https://www.goofish.com/item', 'id=4&spm=a&foo=%2f%20~&foo=4+5&spm=b', 'id=4&foo=%2f%20~&foo=4+5'],
     ['http://m.goofish.com:8080/search', 'spm&q=a%26b&%73pm=2&bad=%ZZ', 'q=a%26b&bad=%ZZ'],
     ['https://www.baidu.com/s', 'wd=x&q=y&pn=10&rn=20&rsv_pq=a&rsv_t=b&ie=utf8', 'wd=x&q=y&pn=10&rn=20&ie=utf8'],
+    [bingHome, 'toWww=1&setlang=zh-cn&redig=a&form=B&cvid=c&FORM=A#top', 'setlang=zh-cn&cvid=c#top'],
+    ['https://cn.bing.com/', 'FORM=Z9FD1', ''],
     ['https://www.bing.com/search', 'q=x&first=11&filters=a&FORM=PERE&qs=ds', 'q=x&first=11&filters=a'],
     ['https://cn.bing.com/search', 'q=test&cvid=abc&form=A&first=21', 'q=test&first=21'],
+    ['https://www.bing.com/search', 'q=x&first=8&FPIG=a', 'q=x&first=8'],
+    ['https://www.bing.com/search', 'FPIG=a&first=1&FORM=PQRE', 'first=1'],
+    ['https://www.bing.com/search', 'FORM=A&%66irst=21&FPIG=b#end', '%66irst=21#end'],
+    ['https://www.bing.com/search', 'q=first&FORM=A#&first=11', 'q=first#&first=11'],
+    ['https://www.bing.com/search', 'q=x&filters=a&FORM=A&form=B&cvid=c&pq=p&qs=d&sc=s&redig=r', 'q=x&filters=a&redig=r'],
     ['https://www.bilibili.com/video/BV1', 'p=3&t=12&spm_id_from=x&from_source=x&search_source=x&vt=1&vd_source=y#t=2', 'p=3&t=12#t=2'],
     ['https://bilibili.com/', 'vt=1&vd_source=2#/', '#/'],
     ['https://www.taobao.com/', 'spm=1&spm=2', ''],

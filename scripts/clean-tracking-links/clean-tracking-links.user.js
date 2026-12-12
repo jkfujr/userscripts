@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         精简链接的跟踪代码
-// @version      1.5.0
+// @version      1.5.1
 // @description  清理淘宝、天猫、闲鱼、百度、B站和 Bing 链接中的跟踪参数。
 // @author       jkfujr
 // @include      *.taobao.com/*
@@ -27,17 +27,23 @@
     const shopping = new Set(['spm']);
     const video = new Set(['spm_id_from', 'from_source', 'search_source', 'vt', 'vd_source']);
     const baidu = new Set(['rsv_pq', 'rsv_t', 'rsv_spt', 'rsv_iqid', 'rsv_enter', 'rsv_sug3', 'rsv_sug4']);
-    const bing = new Set(['FORM', 'form', 'cvid', 'pq', 'qs', 'sc']);
+    const bing = new Set(['FORM', 'form', 'cvid', 'pq', 'qs', 'sc', 'FPIG']);
+    const bingHomeParams = new Set(['toWww', 'redig', 'FORM', 'form']);
     // 匹配完整的站点边界，搜索参数只在搜索路径生效。
     const stores = /^https?:\/\/(?:[\w-]+\.)*(?:taobao\.com|tmall\.com|tmall\.hk|goofish\.com)(?::\d+)?\//;
     const bilibiliSite = /^https?:\/\/(?:[\w-]+\.)*bilibili\.com(?::\d+)?\//;
     const baiduSearch = /^https?:\/\/www\.baidu\.com(?::\d+)?\/s\?/;
     const bingSearch = /^https?:\/\/(?:[\w-]+\.)*bing\.com(?::\d+)?\/search\?/;
+    const bingHome = /^https?:\/\/(?:[\w-]+\.)*bing\.com(?::\d+)?\/\?/;
     const chatPage = /^https?:\/\/market\.m\.taobao\.com(?::\d+)?\/app\/im\/chat\/index\.html\?/;
 
     // 单个尾部跟踪字段只需验证对应站点。
     const siteByParam = new Map();
-    const siteHandlers = [[stores, shopping], [bilibiliSite, video], [baiduSearch, baidu], [bingSearch, bing]];
+    const siteHandlers = [
+        [stores, shopping], [bilibiliSite, video], [baiduSearch, baidu],
+        [bingHome, bingHomeParams], [bingSearch, bing]
+    ];
+    // 共享字段 FORM、form 优先尝试搜索页，未命中时仍按完整站点规则处理。
     for (const [site, params] of siteHandlers) {
         for (const key of params) siteByParam.set(key, site);
     }
